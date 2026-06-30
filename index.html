@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2196f3">
+  <title>Secret Temp Chat</title>
+
+  <style>
+    /* --- Переменные тем --- */
+    :root {
+      --bg: #f0f2f5;
+      --panel: #ffffff;
+      --panel-glass: rgba(255,255,255,0.7);
+      --border: #dfe6e9;
+      --text: #2d3436;
+      --accent: #00b894;
+      --danger: #d63031;
+      --msg-self-bg: #eafaf1;
+      --msg-other-bg: #fff;
+      --msg-self-text: #2d3436;
+      --msg-other-text: #2d3436;
+    }
+    [data-theme="dark"] {
+      --bg: #1a1f29;
+      --panel: #2c3e50;
+      --panel-glass: rgba(44,62,80,0.6);
+      --border: #57606f;
+      --text: #ecf0f1;
+      --accent: #00d2b0;
+      --danger: #ff7675;
+      --msg-self-bg: #27ae60;
+      --msg-other-bg: #353b48;
+      --msg-self-text: #fff;
+      --msg-other-text: #dfe6e9;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin:0; background: var(--bg); color: var(--text); transition: background 0.4s, color 0.4s; }
+
+    /* --- Лобби (Главная) --- */
+    #lobbyScreen {
+      padding:3rem 1rem;
+      max-width:500px;
+      margin:0 auto;
+      text-align:center;
+      position:relative;
+      animation: fadeIn 0.6s ease-out;
+    }
+    .lobby-panel {
+      background: var(--panel-glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius:16px;
+      padding:2rem;
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.08);
+      border:1px solid var(--border);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .lobby-panel:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    h2 { margin-top:0; font-weight:600; letter-spacing: -0.5px; }
+    p.subtitle { color:var(--text); opacity:0.7; margin-bottom:2rem; font-size:0.95rem; }
+
+    .form-group { margin:1.2rem 0; text-align:left; opacity:0; animation: slideUp 0.5s ease forwards; }
+    .form-group:nth-child(1) { animation-delay:0.1s; }
+    .form-group:nth-child(2) { animation-delay:0.2s; }
+    .form-group:nth-child(3) { animation-delay:0.3s; }
+
+    label { display:block; margin-bottom:0.4rem; font-size:0.85rem; color:var(--text); opacity:0.8; font-weight:500; }
+    input[type="text"], select {
+      width:100%;
+      padding:0.8rem;
+      border:1px solid var(--border);
+      border-radius:10px;
+      background:var(--panel);
+      color:var(--text);
+      font-size:1rem;
+      outline:none;
+      transition: all 0.3s;
+      position:relative;
+
+  
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(0,184,148,0.15);
+    }
+    .select-wrapper { position:relative; display:inline-block; width:100%; }
+    .select-wrapper::after {
+      content:'';
+      pointer-events:none;
+      position:absolute;
+      right:12px; top:50%; transform:translateY(-50%);
+      border-top:6px solid var(--text); opacity:0.5;
+      border-left:6px solid transparent; border-right:6px solid transparent;
+    }
+    select:hover { border-color: var(--accent); }
+
+    button.primary {
+      width:100%; padding:0.9rem; border:none; border-radius:10px;
+      background:var(--accent); color:#fff; font-weight:600; cursor:pointer;
+      transition: all 0.3s; margin-top:1rem;
+      box-shadow: 0 4px 12px rgba(0,184,148,0.2);
+    }
+    button.primary:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,184,148,0.3); }
+    button.primary:active { transform: scale(0.98); }
+
+    #themeBtnLobby {
+      position:absolute; top:1rem; right:1rem; width:40px; height:40px;
+      border:none; border-radius:50%; background:var(--panel); color:var(--text);
+      cursor:pointer; display:flex; align-items:center; justify-content:center;
+      z-index:10; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: all 0.3s;
+    }
+    #themeBtnLobby:hover { transform:scale(1.1); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+    /* --- Чат --- */
+    #chatScreen {
+      display: none;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      animation: fadeIn 0.4s;
+      opacity: 1;                
+      transition: opacity 0.5s ease;
+    }
+    header {
+      display:flex; justify-content:space-between; align-items:center;
+      margin-bottom:1.2rem; flex-wrap:wrap; gap:0.6rem;
+    }
+    .room-info { font-size:0.85rem; color:var(--text); opacity:0.8; }
+    .timer {
+      font-weight:bold; color:var(--danger); font-size:1.1rem; min-width:70px;
+      text-align:right; background:var(--panel); padding:0.3rem 0.7rem; border-radius:8px;
+      transition:color 0.3s;
+    }
+    #themeBtn {
+      width:40px; height:40px; border:none; border-radius:50%;
+  background:var(--panel); cursor:pointer; display:flex;
+  align-items:center; justify-content:center; transition:all 0.3s;
+}
+#themeBtn:hover { transform:scale(1.1); }
+
+#userList { font-size:0.85rem; color:var(--text); opacity:0.8; margin-bottom:1rem; }
+#messages {
+  height:45vh; overflow-y:auto; border:1px solid var(--border);
+  border-radius:12px; padding:1rem; margin-bottom:1rem; background:var(--panel);
+  display:flex; flex-direction:column; gap:0.7rem;
+}
+#messages::-webkit-scrollbar { width:8px; }
+#messages::-webkit-scrollbar-track { background: transparent; }
+#messages::-webkit-scrollbar-thumb { background: var(--border); border-radius:4px; }
+#messages::-webkit-scrollbar-thumb:hover { background: var(--text); }
+
+.msg {
+  max-width:75%; word-wrap:break-word; line-height:1.4;
+  padding:0.8rem 1.2rem; border-radius:16px; position:relative;
+  animation: popIn 0.3s ease-out;
+}
+@keyframes popIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.msg.other {
+  align-self:flex-start; background:var(--msg-other-bg); color:var(--msg-other-text);
+  border-bottom-left-radius:2px;
+}
+.msg.self {
+  align-self:flex-end; background:var(--msg-self-bg); color:var(--msg-self-text);
+  border-bottom-right-radius:2px;
+}
+.msg.system {
+  align-self: center;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  margin: 10px 0 6px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(5px);
+  transition: all 0.4s ease;
+}
+.msg.system strong {
+  display: none;
+}
+
+/* Срочное системное */
+.msg.system.system-urgent {
+  opacity: 1;
+  padding: 4px 8px;
+  margin: 10px 0 6px;
+  font-size: 0.85rem;
+  color: #d32f2f !important;       
+  font-weight: bold;
+}
+.msg.system.system-urgent strong {
+  color: inherit !important;
+}
+
+#inputArea { display:flex; gap:0.6rem; align-items:flex-end; }
+#msgInput {
+  flex:1; padding:0.9rem; border:1px solid var(--border); border-radius:10px;
+  font-size:1rem; background:var(--panel); color:var(--text); outline:none;
+  transition:border-color 0.3s;
+}
+#msgInput:focus { border-color:var(--accent); }
+#sendBtn {
+  width:50px; height:50px; border:none; border-radius:50%;
+  background:var(--accent); color:#fff; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; font-size:1.3rem;
+  transition:all 0.3s;
+}
+#sendBtn:hover:not(:disabled) { transform:scale(1.05); }
+#sendBtn:disabled { background:#ccc; cursor:not-allowed; }
+
+#leaveBtn {
+  margin-top:0.6rem; width:100%; padding:0.9rem; border:none;
+  border-radius:10px; background:#d63031; color:#fff; font-weight:600;
+  cursor:pointer; transition:all 0.3s;
+}
+#leaveBtn:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(214,48,49,0.25); }
+
+@keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+@keyframes slideUp { from { opacity:0; transform:translateY(15px); } to { opacity:1; transform:translateY(0); } }
+
+@media (max-width: 600px) {
+  #chatScreen { padding:1rem 0.8rem; }
+  header { flex-direction:column; align-items:stretch; }
+  .room-info, .timer { text-align:center; }
+  #inputArea { flex-direction:column; }
+  #sendBtn { width:100%; height:50px; margin-top:0.6rem; border-radius:10px; }
+  #leaveBtn { margin-top:1rem; }
+  .msg { max-width:90%; }
+  #lobbyScreen { padding:2rem 1rem; }
+  .lobby-panel { padding:1.5rem; }
+
+  /* для тач-экранов */
+  body { font-size: 16px; }
+
+  input[type="text"],
+  input[type="password"] {
+    font-size: 18px;
+    padding: 12px;
+  }
+
+  button {
+    font-size: 18px;
+    padding: 14px 10px;
+  }
+}
+.notice {
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  font-family: sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  display: none;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: all 0.3s ease-in-out;
+  text-align: center;
+  position: relative;
+}
+
+.notice.error{
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+  background-color: #ffebee;
+  color: #c62828;
+  border: 1px solid #ef9a9a;
+  box-shadow: 0 2px 6px rgba(198, 40, 48, 0.15);
+}
+</style>
+</head>
+<body>
+
+<!-- Лобби (Главная) -->
+<div id="lobbyScreen">
+  <div id="notice-box" class="notice"></div>
+  <button id="themeBtnLobby" title="Сменить тему">🌙</button>
+  <div class="lobby-panel">
+    <h2>Secret Temp Chat</h2>
+    <p class="subtitle">Создай или присоединись к комнате. Время жизни задаётся при входе.</p>
+
+    <div class="form-group">
+      <label>ID комнаты (буквы/цифры, например abc123)</label>
+      <input type="text" id="roomIdInput" placeholder="abc123">
+    </div>
+
+    <div class="form-group">
+      <label>Время жизни чата</label>
+      <div class="select-wrapper">
+        <select id="ttlSelect">
+          <option value="1">1 минута</option>
+          <option value="5" selected>5 минут</option>
+          <option value="15">15 минут</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Твой ник</label>
+      <input type="text" id="nickInput" placeholder="Например, Alex" required>
+    </div>
+
+    <button id="joinBtn" class="primary">Создать/Присоединиться</button>
+    </div>
+</div>
+<!-- Чат -->
+<div id="chatScreen">
+  <header>
+    <div>
+      <strong id="roomLabel">Комната</strong>
+      <div class="room-info">ID: <span id="roomIdDisplay"></span></div>
+    </div>
+    <div style="display:flex;gap:0.6rem;align-items:center;">
+      <span class="timer" id="timerDisplay">00:00</span>
+      <button id="themeBtn" title="Сменить тему">🌙</button>
+    </div>
+  </header>
+
+  <div id="userList">Участники: ...</div>
+
+  <div id="messages"></div>
+
+  <div id="inputArea">
+    <input type="text" id="msgInput" placeholder="Напиши сообщение..." autocomplete="off">
+    <button id="sendBtn" disabled>➤</button>
+  </div>
+
+  <button id="leaveBtn">Выйти из чата</button>
+</div>
+
+<script>
+let ws;
+let timerInterval;
+let remainingSeconds = 0;
+let isTimerStarted = false;
+let myNick = '';
+
+// --- Тема (и на главной, и в чате) ---
+const savedTheme = localStorage.getItem('chat-theme');
+if (savedTheme === 'dark') {
+  document.documentElement.setAttribute('data-theme', 'dark');
+}
+
+function setThemeIcon(btn) {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  btn.textContent = isDark ? '☀️' : '🌙';
+}
+
+// Кнопка темы на главной
+const themeBtnLobby = document.getElementById('themeBtnLobby');
+setThemeIcon(themeBtnLobby);
+themeBtnLobby.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? '' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('chat-theme', next === 'dark' ? 'dark' : 'light');
+  setThemeIcon(themeBtnLobby);
+});
+
+// Кнопка темы в чате
+const themeBtn = document.getElementById('themeBtn');
+if (themeBtn) {
+  setThemeIcon(themeBtn);
+  themeBtn.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? '' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('chat-theme', next === 'dark' ? 'dark' : 'light');
+    setThemeIcon(themeBtn);
+  });
+}
+
+const lobbyScreen = document.getElementById('lobbyScreen');
+const chatScreen = document.getElementById('chatScreen');
+const roomIdInput = document.getElementById('roomIdInput');
+const ttlSelect = document.getElementById('ttlSelect');
+const nickInput = document.getElementById('nickInput');
+const joinBtn = document.getElementById('joinBtn');
+
+const roomLabel = document.getElementById('roomLabel');
+const roomIdDisplay = document.getElementById('roomIdDisplay');
+const timerDisplay = document.getElementById('timerDisplay');
+const userList = document.getElementById('userList');
+const messages = document.getElementById('messages');
+const msgInput = document.getElementById('msgInput');
+const sendBtn = document.getElementById('sendBtn');
+const leaveBtn = document.getElementById('leaveBtn');
+
+nickInput.addEventListener('input', () => {
+  resetNoticeBox(); // скрываем плашку уведомления
+  joinBtn.disabled = false; // разблокируем кнопку входа
+});
+
+
+// --- Функция сброса notice-box ---
+function showNotice(msg, isError = false) {
+  const noticeBox = document.getElementById('notice-box');
+  if (!noticeBox) return;
+
+  noticeBox.textContent = msg;
+  noticeBox.className = isError ? 'notice error' : 'notice';
+  noticeBox.style.display = 'block'; // ОБЯЗАТЕЛЬНО показываем элемент
+
+  // Убираем класс ошибки через 5 секунд, но не скрываем полностью
+  setTimeout(() => {
+    if (noticeBox.classList.contains('error')) {
+      noticeBox.classList.remove('error');
+    }
+  }, 5000);
+}
+
+function resetNoticeBox() {
+  const noticeBox = document.getElementById('notice-box');
+  if (!noticeBox) return;
+
+  // Полностью скрываем элемент
+  noticeBox.style.display = 'none';
+  // Сбрасываем текст и класс
+  noticeBox.textContent = '';
+  noticeBox.className = 'notice';
+}
+
+// --- Основная функция входа в чат ---
+function joinChat() {
+  const roomID = roomIdInput.value.trim();
+  if (!roomID) {
+    showNotice('Введите ID комнаты', true);
+    return;
+  }
+
+  const nick = nickInput.value.trim() || 'Anonymous';
+  const ttlMinutes = parseInt(ttlSelect.value, 10);
+  const ttlSeconds = ttlMinutes * 60;
+
+  // Защита от повторного подключения
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    console.warn('⚠️ Уже есть активное соединение, не создаём второе.');
+    return;
+  }
+
+  if (ws) {
+    ws.close();
+  }
+
+  resetNoticeBox();
+
+  lobbyScreen.style.display = 'none';
+  chatScreen.style.display = 'block';
+
+  roomLabel.textContent = `Комната ${roomID}`;
+  roomIdDisplay.textContent = roomID;
+
+  messages.innerHTML = '';
+  userList.textContent = 'Участники: ...';
+
+  remainingSeconds = ttlSeconds;
+  isTimerStarted = true;
+  updateTimerDisplay();
+
+  msgInput.disabled = true;
+  sendBtn.disabled = true;
+  leaveBtn.disabled = true;
+
+  myNick = nick;
+
+  let protocol = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
+  const wsUrl = `ws://${window.location.host}/?room=${encodeURIComponent(roomID)}&ttl=${ttlSeconds}`;
+
+  ws = new WebSocket(wsUrl);
+
+  ws.onopen = () => {
+    console.debug('🔓 WebSocket открыт, отправляем ник:', myNick);
+    ws.send(JSON.stringify({ type: 'nick', nick: myNick }));
+    msgInput.disabled = false;
+    sendBtn.disabled = false;
+    leaveBtn.disabled = false;
+
+    if (!timerInterval) startTimer();
+  };
+
+  ws.onmessage = (event) => {
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch (e) {
+      console.warn('⚠️ Не удалось распарсить JSON:', event.data);
+      return;
+    }
+
+    console.debug('📨 Получено от сервера:', data);
+
+    // Обработка ошибок от сервера
+    if (data.type === 'error') {
+      showNotice(data.message || 'Ошибка подключения', true);
+      msgInput.disabled = true;
+      sendBtn.disabled = true;
+      leaveBtn.disabled = true;
+
+      chatScreen.style.display = 'none';
+      lobbyScreen.style.display = 'block';
+      nickInput.focus();
+
+      if (ws) {
+        try {
+          ws.close();
+        } catch (e) {
+          console.warn('Ошибка при закрытии WS:', e);
+        }
+        ws = null;
+      }
+
+      clearInterval(timerInterval);
+      timerInterval = null;
+      remainingSeconds = 0;
+      isTimerStarted = false;
+      joinBtn.disabled = false;
+      return;
+    }
+
+    if (!data.type) return;
+
+    switch (data.type) {
+      case 'history':
+        if (!data.messages || !Array.isArray(data.messages)) return;
+        data.messages.forEach(msg => {
+          appendMessage(msg.nick, msg.content, msg.timestamp, null, false);
+        });
+        break;
+
+      case 'system':
+        const text = data.content || data.message || 'Системное сообщение';
+        appendMessage('System', text, data.timestamp || null, null, !!data.isUrgent);
+        break;
+
+      case 'message':
+        appendMessage(data.nick, data.content, data.timestamp, data.id, false);
+        break;
+
+      case 'ttl_update':
+        if (remainingSeconds !== data.remaining) {
+          remainingSeconds = data.remaining;
+          updateTimerDisplay();
+          if (!timerInterval) startTimer();
+        }
+        break;
+
+      case 'user_list':
+        userList.textContent = data.nicks && data.nicks.length ? data.nicks.join(', ') : 'Пока никого нет';
+        break;
+
+      case 'user_left':
+        const msgEl = document.createElement('div');
+        msgEl.className = 'msg system';
+        msgEl.textContent = `${data.nick} вышел из чата`;
+            msgEl.style.opacity = 0;
+    msgEl.style.transform = 'translateY(5px)';
+    msgEl.style.transition = 'all 0.4s ease';
+    messages.appendChild(msgEl);
+
+    setTimeout(() => {
+      msgEl.style.opacity = 1;
+      msgEl.style.transform = 'translateY(0)';
+    }, 10);
+
+    // Прокручиваем вниз к последнему сообщению
+    messages.scrollTop = messages.scrollHeight;
+    break;
+
+  default:
+    console.warn('Неизвестный тип сообщения:', data);
+    break;
+  }
+};
+
+ws.onclose = () => {
+  clearInterval(timerInterval);
+  timerInterval = null;
+
+  msgInput.disabled = true;
+  sendBtn.disabled = true;
+  leaveBtn.disabled = true;
+
+  const systemMsg = document.createElement('div');
+  systemMsg.className = 'msg system';
+  systemMsg.textContent = 'Чат завершён (соединение потеряно).';
+  messages.appendChild(systemMsg);
+
+  setTimeout(() => {
+    lobbyScreen.style.display = 'block';
+    chatScreen.style.display = 'none';
+  }, 2000);
+};
+
+ws.onerror = (err) => {
+  console.error('WebSocket error:', err);
+  showNotice('Ошибка соединения с сервером', true);
+  joinBtn.disabled = false;
+};
+}
+
+// Функция отправки сообщения
+function sendMessage() {
+  const content = msgInput.value.trim();
+  if (!content || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+  ws.send(JSON.stringify({
+    type: 'message',
+    content: content,
+
+  }));
+
+  msgInput.value = '';
+  msgInput.focus();
+}
+
+// Отправка по Enter
+msgInput.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') {
+    sendMessage();
+  }
+});
+
+sendBtn.addEventListener('click', sendMessage);
+
+leaveBtn.addEventListener('click', () => {
+  if (ws) {
+    ws.close();
+  }
+  lobbyScreen.style.display = 'block';
+  chatScreen.style.display = 'none';
+});
+
+// Таймер обратного отсчёта
+function startTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+
+  timerInterval = setInterval(() => {
+    if (remainingSeconds <= 0) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      if (ws) ws.close();
+      return;
+    }
+
+    remainingSeconds--;
+    updateTimerDisplay();
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const minutes = Math.floor(remainingSeconds / 60);
+  const seconds = remainingSeconds % 60;
+  timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+  // Меняем цвет таймера при малом времени
+  if (remainingSeconds <= 60) {
+    timerDisplay.style.color = 'var(--danger)';
+  } else {
+    timerDisplay.style.color = '';
+  }
+}
+
+// Добавление сообщения в чат
+function appendMessage(nick, content, timestamp, id, isUrgent = false) {
+  console.log('appendMessage called with timestamp:', timestamp);
+  const msgEl = document.createElement('div');
+
+  if (nick === 'System') {
+    msgEl.className = `msg system ${isUrgent ? 'system-urgent' : ''}`;
+  } else if (nick === myNick) {
+    msgEl.className = 'msg self';
+  } else {
+    msgEl.className = 'msg other';
+  }
+
+  let messageContent = '';
+
+  // Обрабатываем timestamp, если он есть и ник не 'System'
+  if (timestamp && nick !== 'System') {
+    let date;
+    if (typeof timestamp === 'string' && timestamp.includes('T')) {
+      // ISO-строка (например, "2024-06-23T14:30:00.000Z")
+      date = new Date(timestamp);
+    } else if (typeof timestamp === 'number') {
+      // Unix-время в миллисекундах
+      date = new Date(timestamp);
+    } else {
+      console.warn('Неподдерживаемый формат timestamp:', timestamp);
+      date = null;
+    }
+
+    if (date && !isNaN(date.getTime())) {
+      const hours = date.getHours().toString().padStart(2, '0');
+      const minutes = date.getMinutes().toString().padStart(2, '0');
+      messageContent += `[${hours}:${minutes}] `;
+    } else {
+      // Если не удалось распарсить, выводим как есть (на всякий случай)
+      messageContent += `[${timestamp}] `;
+    }
+  }
+
+  // Добавляем ник и двоеточие (для системных сообщений без времени)
+  messageContent += `<strong>${nick}</strong>: ${content}`;
+
+  msgEl.innerHTML = messageContent;
+  messages.appendChild(msgEl);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+// Подключаем кнопку входа в чат
+joinBtn.addEventListener('click', joinChat);
+
+// Фокусируемся на поле ввода ника при загрузке
+window.addEventListener('load', () => {
+  nickInput.focus();
+});
+</script>
+</body>
+</html>
